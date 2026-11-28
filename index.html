@@ -1326,19 +1326,30 @@
 
         // ==========================================
         // KONFIGURASI FIREBASE
-        // Ganti objek di bawah ini dengan firebaseConfig milik Anda
-        // jika dijalankan di hosting mandiri (Firebase Hosting/Vercel/dll)
         // ==========================================
-      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyCGd_vMXV1YO2Abue8RNS75XK6eE4NwVwY",
-  authDomain: "fantasista-event.firebaseapp.com",
-  projectId: "fantasista-event",
-  storageBucket: "fantasista-event.firebasestorage.app",
-  messagingSenderId: "676109675519",
-  appId: "1:676109675519:web:2058120032f7f7fab595ca",
-  measurementId: "G-RP8G1CRCJ8"
-};
+      <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyCGd_vMXV1YO2Abue8RNS75XK6eE4NwVwY",
+    authDomain: "fantasista-event.firebaseapp.com",
+    projectId: "fantasista-event",
+    storageBucket: "fantasista-event.firebasestorage.app",
+    messagingSenderId: "676109675519",
+    appId: "1:676109675519:web:7ac343ba0d3c171ab595ca",
+    measurementId: "G-K0FGT6Y27W"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'fantasista-event-app';
         
         const app = initializeApp(firebaseConfig);
