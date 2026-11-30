@@ -203,30 +203,30 @@
                         <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
                         <span>Dashboard</span>
                     </button>
-                    <button onclick="navigate('tim')" id="nav-tim" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <button onclick="navigate('tim')" id="nav-tim" class="nav-item team-only-nav w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                         <i data-lucide="flag" class="w-5 h-5"></i>
                         <span>Profil Tim & Official</span>
                     </button>
-                    <button onclick="navigate('pemain')" id="nav-pemain" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <button onclick="navigate('pemain')" id="nav-pemain" class="nav-item team-only-nav w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                         <i data-lucide="users" class="w-5 h-5"></i>
                         <span>Data Pemain</span>
                     </button>
-                    <button onclick="navigate('dsp')" id="nav-dsp" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <button onclick="navigate('dsp')" id="nav-dsp" class="nav-item team-only-nav w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                         <i data-lucide="clipboard-list" class="w-5 h-5"></i>
                         <span>DSP Pemain</span>
                     </button>
-                    <button onclick="navigate('idcard')" id="nav-idcard" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <button onclick="navigate('idcard')" id="nav-idcard" class="nav-item team-only-nav w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                         <i data-lucide="credit-card" class="w-5 h-5"></i>
                         <span>Cetak ID Card</span>
                     </button>
-                    <button onclick="navigate('pengesahan')" id="nav-pengesahan" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <button onclick="navigate('pengesahan')" id="nav-pengesahan" class="nav-item team-only-nav w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                         <i data-lucide="file-check-2" class="w-5 h-5"></i>
                         <span>Lembar Pengesahan</span>
                     </button>
                     <button onclick="navigate('admin')" id="nav-admin" class="nav-item hidden w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-amber-100/70 transition border border-amber-200 bg-amber-50 text-amber-800 mt-4">
                         <span class="flex items-center gap-3">
                             <i data-lucide="shield-check" class="w-5 h-5 text-amber-600"></i>
-                            <span>Persetujuan User</span>
+                            <span>Panel Admin & Tim</span>
                         </span>
                         <span id="pending-badge" class="hidden px-2 py-0.5 text-[10px] font-bold bg-red-500 text-white rounded-full">0</span>
                     </button>
@@ -283,7 +283,7 @@
                             <span id="dash-team-city">Kota / Kabupaten Asal</span>
                         </p>
                     </div>
-                    <button onclick="navigate('tim')" class="px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-xs font-bold shadow-xs transition shrink-0">
+                    <button onclick="navigate('tim')" id="dash-manage-team-btn" class="px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-xs font-bold shadow-xs transition shrink-0">
                         Kelola Daftar Tim
                     </button>
                 </div>
@@ -1362,6 +1362,7 @@
         const ADMIN_EMAIL = 'admin@gmail.com';
         const ADMIN_PASS = 'admin123';
         let activeAccountEmail = null;
+        let activeAccountRole = 'user';
         let authMode = 'login';
 
         let teamProfile = {
@@ -1701,30 +1702,42 @@
         });
 
         async function enterApplication(userId, email, role) {
+            activeAccountRole = role;
             document.getElementById('auth-view').classList.add('hidden');
             document.getElementById('app-view').classList.remove('hidden');
             document.getElementById('user-email-display').textContent = email;
             document.getElementById('user-role-display').textContent = role === 'admin' ? 'Super Admin' : 'Manajer Tim';
 
             const accKey = generateAccountKey(email);
+            const navAdmin = document.getElementById('nav-admin');
+            const teamOnlyNavs = document.querySelectorAll('.team-only-nav');
+            const dashManageBtn = document.getElementById('dash-manage-team-btn');
+
             if (role === 'admin') {
                 await migrateLegacyGlobalData(userId);
+                navAdmin.classList.remove('hidden');
+                teamOnlyNavs.forEach(btn => btn.classList.add('hidden'));
+                if (dashManageBtn) {
+                    dashManageBtn.textContent = 'Lihat Semua Tim Terdaftar';
+                    dashManageBtn.setAttribute('onclick', "navigate('admin')");
+                }
+                subscribeAdminAccounts();
+                await refreshAdminTeamsOverview();
+                subscribeCompetitions();
+                navigate('admin');
             } else {
                 await migrateLegacyAccountData(userId, accKey);
-            }
-
-            const navAdmin = document.getElementById('nav-admin');
-            if (role === 'admin') {
-                navAdmin.classList.remove('hidden');
-                subscribeAdminAccounts();
-                refreshAdminTeamsOverview();
-            } else {
                 navAdmin.classList.add('hidden');
+                teamOnlyNavs.forEach(btn => btn.classList.remove('hidden'));
+                if (dashManageBtn) {
+                    dashManageBtn.textContent = 'Kelola Daftar Tim';
+                    dashManageBtn.setAttribute('onclick', "navigate('tim')");
+                }
+                subscribeCompetitions();
+                subscribeTeamData(email);
+                navigate('dashboard');
             }
 
-            subscribeCompetitions();
-            subscribeTeamData(email);
-            navigate('dashboard');
             lucide.createIcons();
         }
 
@@ -2019,8 +2032,13 @@
 
                 if (rows.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada tim yang terdaftar di sistem.</td></tr>`;
+                    updateAdminDashboardSummary(0, 0, 0);
                     return;
                 }
+
+                const totalAdminPlayers = rows.reduce((sum, r) => sum + r.players.length, 0);
+                const totalAdminOfficials = rows.reduce((sum, r) => sum + r.officials.length, 0);
+                updateAdminDashboardSummary(rows.length, totalAdminPlayers, totalAdminOfficials);
 
                 tbody.innerHTML = rows.map(r => {
                     const logoUrl = r.team.logo || `https://placehold.co/80x80/059669/ffffff?text=${encodeURIComponent(r.team.alias || 'TIM')}`;
@@ -2070,6 +2088,16 @@
                 tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-red-500">Gagal memuat daftar tim.</td></tr>`;
             }
         };
+
+        function updateAdminDashboardSummary(totalTeams, totalPlayers, totalOfficials) {
+            if (activeAccountRole !== 'admin') return;
+            if (document.getElementById('dash-team-category')) document.getElementById('dash-team-category').textContent = 'MODE SUPER ADMIN';
+            if (document.getElementById('dash-team-name')) document.getElementById('dash-team-name').textContent = `Monitoring ${totalTeams} Tim Terdaftar`;
+            if (document.getElementById('dash-team-city')) document.getElementById('dash-team-city').textContent = 'Fantasista Event • Pusat Verifikasi & Cetak Dokumen';
+            if (document.getElementById('stat-total-pemain')) document.getElementById('stat-total-pemain').textContent = totalPlayers;
+            if (document.getElementById('stat-total-official')) document.getElementById('stat-total-official').textContent = totalOfficials;
+            if (document.getElementById('stat-idcard')) document.getElementById('stat-idcard').textContent = totalPlayers + totalOfficials;
+        }
 
         // Fungsi Cetak / Download Langsung (DSP, ID Card B2, & Lembar Pengesahan) oleh Admin untuk Setiap Tim
         window.adminPrintTeamDoc = (cacheId, docType) => {
@@ -2713,6 +2741,10 @@
 
         document.getElementById('form-team').addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (activeAccountRole === 'admin') {
+                showToast('Super Admin hanya memiliki akses melihat & verifikasi tim, tidak dapat membuat tim.', 'warning');
+                return;
+            }
             if (!currentUser || !activeAccountEmail) return;
             const accKey = generateAccountKey(activeAccountEmail);
             const editId = document.getElementById('team-id').value;
@@ -3399,6 +3431,12 @@
         // NAVIGATION & INITIALIZATION
         // ==========================================
         window.navigate = (sectionId) => {
+            const teamOnlySections = ['tim', 'pemain', 'dsp', 'idcard', 'pengesahan'];
+            if (activeAccountRole === 'admin' && teamOnlySections.includes(sectionId)) {
+                showToast('Akses pembuatan & pengelolaan tim khusus untuk akun Tim. Gunakan Panel Admin untuk melihat & mencetak data tim.', 'warning');
+                sectionId = 'admin';
+            }
+
             const sections = ['dashboard', 'tim', 'pemain', 'dsp', 'idcard', 'pengesahan', 'admin'];
             sections.forEach(sec => {
                 const el = document.getElementById(`sec-${sec}`);
