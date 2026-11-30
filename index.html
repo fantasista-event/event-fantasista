@@ -1507,7 +1507,7 @@
             }
         }
 
-        // Helper untuk mendapatkan path koleksi/dokumen public yang dapat diakses semua user terautentikasi
+        // Helper path koleksi/dokumen public yang dapat diakses semua user terautentikasi
         function getPublicDocRef(collectionName, docId) {
             return doc(db, 'artifacts', appId, 'public', 'data', collectionName, docId);
         }
@@ -1521,7 +1521,7 @@
         // ==========================================
         async function migrateLegacyAccountData(fbUserId, accKey) {
             try {
-                // 1. Migrasi profil tim tunggal lama (team_info/{accKey}_profile) atau koleksi {accKey}_teams dari path user lama
+                // 1. Migrasi profil tim tunggal lama atau koleksi {accKey}_teams dari path user lama
                 const newTeamsSnap = await getDocs(getPublicColRef(`${accKey}_teams`));
                 if (newTeamsSnap.empty) {
                     const oldTeamsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, `${accKey}_teams`));
@@ -1654,7 +1654,6 @@
                 const passHash = await hashPassword(password);
                 const accRef = getPublicDocRef('accounts', accKey);
 
-                // Jalankan migrasi otomatis sebelum validasi login agar akun lama langsung dikenali
                 await migrateLegacyGlobalData(fbUser.uid);
 
                 if (authMode === 'register') {
@@ -2137,6 +2136,7 @@
                     </tr>
                     `;
                 }).join('');
+                lucide.createIcons();
             } catch (err) {
                 console.error('Error loading admin teams:', err);
                 tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-red-500">Gagal memuat daftar tim.</td></tr>`;
@@ -2509,7 +2509,7 @@
             const playBody = document.getElementById('modal-team-players-body');
             playBody.innerHTML = entry.players.length === 0
                 ? `<tr><td colspan="7" class="py-4 text-center text-slate-400">Belum ada data pemain</td></tr>`
-                : entry.players.sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999)).map(p => `
+                : [...entry.players].sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999)).map(p => `
                     <tr>
                         <td class="py-2 px-3 font-bold text-emerald-700">${p.number ? '#' + p.number : '-'}</td>
                         <td class="py-2 px-3 font-semibold text-slate-800">${p.name}</td>
@@ -2530,6 +2530,7 @@
                 `).join('');
 
             document.getElementById('admin-team-detail-modal').classList.remove('hidden');
+            lucide.createIcons();
         };
 
         window.toggleVerifyMember = async (accKey, memberType, docId, status) => {
@@ -2623,6 +2624,7 @@
                 snapshot.forEach(d => playersList.push({ id: d.id, ...d.data() }));
                 playersList.sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999));
                 updateDashboardStats();
+                renderUserTeamsUI();
                 renderPlayers();
                 renderDspSelectionLists();
                 renderDspDocument();
@@ -3476,9 +3478,11 @@
 
             printArea.innerHTML = source.outerHTML;
             printArea.classList.remove('hidden');
-            window.print();
-            printArea.classList.add('hidden');
-            printArea.innerHTML = '';
+            setTimeout(() => {
+                window.print();
+                printArea.classList.add('hidden');
+                printArea.innerHTML = '';
+            }, 250);
         };
 
         // ==========================================
@@ -3550,6 +3554,9 @@
                         }
                     }
                 }
+            } else {
+                // Pastikan sesi Firebase Auth diinisialisasi sejak halaman dimuat
+                ensureFirebaseAuth().catch(err => console.warn('Initial Firebase auth info:', err));
             }
         });
 
