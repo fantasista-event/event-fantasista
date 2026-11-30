@@ -983,7 +983,7 @@
                                     <th class="py-3 px-4">Akun Pengelola</th>
                                     <th class="py-3 px-4">Kategori & Kota</th>
                                     <th class="py-3 px-4 text-center">Skuad & Official</th>
-                                    <th class="py-3 px-4 text-right">Aksi</th>
+                                    <th class="py-3 px-4 text-right">Verifikasi & Cetak Dokumen</th>
                                 </tr>
                             </thead>
                             <tbody id="table-admin-teams" class="divide-y divide-slate-100 text-sm">
@@ -1005,7 +1005,7 @@
     <!-- ========================================== -->
     <div id="admin-team-detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-5">
                 <div class="flex items-center gap-3">
                     <img id="modal-team-logo" src="https://placehold.co/80x80/059669/ffffff?text=TIM" class="w-12 h-12 rounded-xl object-cover border border-slate-200">
                     <div>
@@ -1013,7 +1013,21 @@
                         <p class="text-xs text-slate-500" id="modal-team-subtitle">Kategori • Kota Asal • Pengelola</p>
                     </div>
                 </div>
-                <button onclick="closeAdminTeamDetailModal()" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <div class="flex items-center gap-2 self-end sm:self-auto">
+                    <button type="button" onclick="adminPrintTeamDoc(activeAdminCacheId, 'dsp')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+                        DSP
+                    </button>
+                    <button type="button" onclick="adminPrintTeamDoc(activeAdminCacheId, 'idcard')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+                        ID Card
+                    </button>
+                    <button type="button" onclick="adminPrintTeamDoc(activeAdminCacheId, 'pengesahan')" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+                        Pengesahan
+                    </button>
+                    <button onclick="closeAdminTeamDetailModal()" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition ml-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
             </div>
 
             <!-- Info Profil Tim -->
@@ -1304,9 +1318,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { 
             getAuth, 
-            signInWithEmailAndPassword, 
-            createUserWithEmailAndPassword, 
-            signOut, 
             onAuthStateChanged,
             signInWithCustomToken,
             signInAnonymously
@@ -1327,29 +1338,20 @@
         // ==========================================
         // KONFIGURASI FIREBASE
         // ==========================================
-      <script type="module">
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
-  // TODO: Add SDKs for Firebase products that you want to use
-  // https://firebase.google.com/docs/web/setup#available-libraries
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyCGd_vMXV1YO2Abue8RNS75XK6eE4NwVwY",
+            authDomain: "fantasista-event.firebaseapp.com",
+            projectId: "fantasista-event",
+            storageBucket: "fantasista-event.firebasestorage.app",
+            messagingSenderId: "676109675519",
+            appId: "1:676109675519:web:7ac343ba0d3c171ab595ca",
+            measurementId: "G-K0FGT6Y27W"
+        };
 
-  // Your web app's Firebase configuration
-  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-  const firebaseConfig = {
-    apiKey: "AIzaSyCGd_vMXV1YO2Abue8RNS75XK6eE4NwVwY",
-    authDomain: "fantasista-event.firebaseapp.com",
-    projectId: "fantasista-event",
-    storageBucket: "fantasista-event.firebasestorage.app",
-    messagingSenderId: "676109675519",
-    appId: "1:676109675519:web:7ac343ba0d3c171ab595ca",
-    measurementId: "G-K0FGT6Y27W"
-  };
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : defaultFirebaseConfig;
 
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
-  const analytics = getAnalytics(app);
-</script>
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'fantasista-event-app';
         
         const app = initializeApp(firebaseConfig);
@@ -1493,6 +1495,102 @@
             }
         }
 
+        // Helper untuk mendapatkan path koleksi/dokumen public yang dapat diakses semua user terautentikasi
+        function getPublicDocRef(collectionName, docId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', collectionName, docId);
+        }
+
+        function getPublicColRef(collectionName) {
+            return collection(db, 'artifacts', appId, 'public', 'data', collectionName);
+        }
+
+        // ==========================================
+        // MIGRASI OTOMATIS DATA LAMA KE PATH BARU
+        // ==========================================
+        async function migrateLegacyAccountData(fbUserId, accKey) {
+            try {
+                // 1. Migrasi profil tim tunggal lama (team_info/{accKey}_profile) jika belum ada tim di path baru
+                const newTeamsSnap = await getDocs(getPublicColRef(`${accKey}_teams`));
+                if (newTeamsSnap.empty) {
+                    const oldTeamsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, `${accKey}_teams`));
+                    if (!oldTeamsSnap.empty) {
+                        for (const d of oldTeamsSnap.docs) {
+                            await setDoc(getPublicDocRef(`${accKey}_teams`, d.id), d.data());
+                        }
+                    } else {
+                        const legacySingleRef = doc(db, 'artifacts', appId, 'users', fbUserId, 'team_info', `${accKey}_profile`);
+                        const legacySingleSnap = await getDoc(legacySingleRef);
+                        if (legacySingleSnap.exists() && legacySingleSnap.data().name && legacySingleSnap.data().name !== 'Nama Tim Belum Diatur') {
+                            await addDoc(getPublicColRef(`${accKey}_teams`), legacySingleSnap.data());
+                        }
+                    }
+                }
+
+                // 2. Migrasi data pemain lama ({accKey}_players)
+                const oldPlayersSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, `${accKey}_players`));
+                if (!oldPlayersSnap.empty) {
+                    const newPlayersSnap = await getDocs(getPublicColRef(`${accKey}_players`));
+                    const existingIds = new Set(newPlayersSnap.docs.map(d => d.id));
+                    for (const d of oldPlayersSnap.docs) {
+                        if (!existingIds.has(d.id)) {
+                            await setDoc(getPublicDocRef(`${accKey}_players`, d.id), d.data());
+                        }
+                    }
+                }
+
+                // 3. Migrasi data official lama ({accKey}_officials)
+                const oldOfficialsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, `${accKey}_officials`));
+                if (!oldOfficialsSnap.empty) {
+                    const newOfficialsSnap = await getDocs(getPublicColRef(`${accKey}_officials`));
+                    const existingIds = new Set(newOfficialsSnap.docs.map(d => d.id));
+                    for (const d of oldOfficialsSnap.docs) {
+                        if (!existingIds.has(d.id)) {
+                            await setDoc(getPublicDocRef(`${accKey}_officials`, d.id), d.data());
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('Info migrasi data akun:', err);
+            }
+        }
+
+        async function migrateLegacyGlobalData(fbUserId) {
+            try {
+                // 1. Migrasi seluruh akun terdaftar lama (users/{fbUserId}/accounts)
+                const oldAccSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, 'accounts'));
+                let migratedCount = 0;
+
+                for (const accDoc of oldAccSnap.docs) {
+                    const accKey = accDoc.id;
+                    const newAccRef = getPublicDocRef('accounts', accKey);
+                    const newAccSnap = await getDoc(newAccRef);
+                    if (!newAccSnap.exists()) {
+                        await setDoc(newAccRef, accDoc.data());
+                        migratedCount++;
+                    }
+                    await migrateLegacyAccountData(fbUserId, accKey);
+                }
+
+                // 2. Migrasi kompetisi lama (users/{fbUserId}/competitions)
+                const oldCompSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, 'competitions'));
+                if (!oldCompSnap.empty) {
+                    const newCompSnap = await getDocs(getPublicColRef('competitions'));
+                    const existingCompIds = new Set(newCompSnap.docs.map(d => d.id));
+                    for (const cDoc of oldCompSnap.docs) {
+                        if (!existingCompIds.has(cDoc.id)) {
+                            await setDoc(getPublicDocRef('competitions', cDoc.id), cDoc.data());
+                        }
+                    }
+                }
+
+                if (migratedCount > 0) {
+                    showToast(`${migratedCount} akun & data tim lama berhasil dimigrasi otomatis!`);
+                }
+            } catch (err) {
+                console.warn('Info migrasi data global:', err);
+            }
+        }
+
         // ==========================================
         // AUTHENTICATION HANDLERS
         // ==========================================
@@ -1531,7 +1629,10 @@
                 currentUser = fbUser;
                 const accKey = generateAccountKey(email);
                 const passHash = await hashPassword(password);
-                const accRef = doc(db, 'artifacts', appId, 'users', fbUser.uid, 'accounts', accKey);
+                const accRef = getPublicDocRef('accounts', accKey);
+
+                // Jalankan migrasi otomatis sebelum validasi login agar akun lama langsung dikenali
+                await migrateLegacyGlobalData(fbUser.uid);
 
                 if (authMode === 'register') {
                     if (email === ADMIN_EMAIL) {
@@ -1568,7 +1669,7 @@
                         });
                     }
                     activeAccountEmail = email;
-                    localStorage.setItem('sipbola_active_email', email);
+                    sessionStorage.setItem('sipbola_active_email', email);
                     enterApplication(fbUser.uid, email, 'admin');
                     showToast('Selamat datang, Super Admin!');
                     return;
@@ -1590,8 +1691,8 @@
                 }
 
                 activeAccountEmail = email;
-                localStorage.setItem('sipbola_active_email', email);
-                enterApplication(fbUser.uid, email, accData.role || 'user');
+                sessionStorage.setItem('sipbola_active_email', email);
+                await enterApplication(fbUser.uid, email, accData.role || 'user');
                 showToast('Berhasil masuk ke sistem!');
             } catch (err) {
                 console.error('Auth error:', err);
@@ -1599,29 +1700,36 @@
             }
         });
 
-        function enterApplication(userId, email, role) {
+        async function enterApplication(userId, email, role) {
             document.getElementById('auth-view').classList.add('hidden');
             document.getElementById('app-view').classList.remove('hidden');
             document.getElementById('user-email-display').textContent = email;
             document.getElementById('user-role-display').textContent = role === 'admin' ? 'Super Admin' : 'Manajer Tim';
 
+            const accKey = generateAccountKey(email);
+            if (role === 'admin') {
+                await migrateLegacyGlobalData(userId);
+            } else {
+                await migrateLegacyAccountData(userId, accKey);
+            }
+
             const navAdmin = document.getElementById('nav-admin');
             if (role === 'admin') {
                 navAdmin.classList.remove('hidden');
-                subscribeAdminAccounts(userId);
+                subscribeAdminAccounts();
                 refreshAdminTeamsOverview();
             } else {
                 navAdmin.classList.add('hidden');
             }
 
-            subscribeCompetitions(userId);
-            subscribeTeamData(userId, email);
+            subscribeCompetitions();
+            subscribeTeamData(email);
             navigate('dashboard');
             lucide.createIcons();
         }
 
         window.handleLogout = () => {
-            localStorage.removeItem('sipbola_active_email');
+            sessionStorage.removeItem('sipbola_active_email');
             activeAccountEmail = null;
             if (unsubTeam) unsubTeam();
             if (unsubTeamsCol) unsubTeamsCol();
@@ -1639,15 +1747,16 @@
         // ==========================================
         // ADMIN PANEL: ACCOUNTS, COMPETITIONS & TEAMS
         // ==========================================
-        function subscribeAdminAccounts(userId) {
+        function subscribeAdminAccounts() {
+            if (!currentUser) return;
             if (unsubAccounts) unsubAccounts();
-            const accountsColRef = collection(db, 'artifacts', appId, 'users', userId, 'accounts');
+            const accountsColRef = getPublicColRef('accounts');
             unsubAccounts = onSnapshot(accountsColRef, (snapshot) => {
                 allAccountsList = [];
                 snapshot.forEach(d => allAccountsList.push({ id: d.id, ...d.data() }));
                 renderAdminUsersTable();
                 refreshAdminTeamsOverview();
-            });
+            }, (err) => console.error('Error accounts snapshot:', err));
         }
 
         function renderAdminUsersTable() {
@@ -1708,7 +1817,7 @@
         window.toggleUserApproval = async (accId, newStatus) => {
             if (!currentUser) return;
             try {
-                await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'accounts', accId), { approved: newStatus });
+                await updateDoc(getPublicDocRef('accounts', accId), { approved: newStatus });
                 showToast(newStatus ? 'Izin login pengguna diaktifkan.' : 'Izin login pengguna dicabut.');
             } catch (err) {
                 console.error(err);
@@ -1721,7 +1830,7 @@
             const ok = await customConfirm('Hapus Akun', `Yakin ingin menghapus akun ${email}?`);
             if (!ok) return;
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'accounts', accId));
+                await deleteDoc(getPublicDocRef('accounts', accId));
                 showToast('Akun pengguna berhasil dihapus.');
             } catch (err) {
                 console.error(err);
@@ -1748,7 +1857,7 @@
             const passHash = await hashPassword(password);
 
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'accounts', accKey), {
+                await setDoc(getPublicDocRef('accounts', accKey), {
                     email,
                     passwordHash: passHash,
                     role,
@@ -1766,15 +1875,16 @@
         // ==========================================
         // COMPETITIONS & AGE GROUPS MANAGEMENT
         // ==========================================
-        function subscribeCompetitions(userId) {
+        function subscribeCompetitions() {
+            if (!currentUser) return;
             if (unsubCompetitions) unsubCompetitions();
-            const compColRef = collection(db, 'artifacts', appId, 'users', userId, 'competitions');
+            const compColRef = getPublicColRef('competitions');
             unsubCompetitions = onSnapshot(compColRef, (snapshot) => {
                 competitionsList = [];
                 snapshot.forEach(d => competitionsList.push({ id: d.id, ...d.data() }));
                 renderAdminCompetitionsTable();
                 syncCompetitionsToDropdowns();
-            });
+            }, (err) => console.error('Error competitions snapshot:', err));
         }
 
         function renderAdminCompetitionsTable() {
@@ -1839,7 +1949,7 @@
                 notes: document.getElementById('comp-notes').value.trim()
             };
             try {
-                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'competitions'), data);
+                await addDoc(getPublicColRef('competitions'), data);
                 closeAddCompetitionModal();
                 showToast('Kompetisi & kategori usia berhasil ditambahkan.');
             } catch (err) {
@@ -1853,7 +1963,7 @@
             const ok = await customConfirm('Hapus Kompetisi', 'Yakin ingin menghapus data kompetisi ini?');
             if (!ok) return;
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'competitions', id));
+                await deleteDoc(getPublicDocRef('competitions', id));
                 showToast('Kompetisi dihapus.');
             } catch (err) {
                 console.error(err);
@@ -1872,7 +1982,7 @@
             if (!tbody) return;
 
             try {
-                const accountsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'accounts'));
+                const accountsSnap = await getDocs(getPublicColRef('accounts'));
                 const rows = [];
                 adminTeamsCache = [];
 
@@ -1881,9 +1991,9 @@
                     const accKey = accDoc.id;
 
                     const [teamsSnap, playersSnap, officialsSnap] = await Promise.all([
-                        getDocs(collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_teams`)),
-                        getDocs(collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_players`)),
-                        getDocs(collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_officials`))
+                        getDocs(getPublicColRef(`${accKey}_teams`)),
+                        getDocs(getPublicColRef(`${accKey}_players`)),
+                        getDocs(getPublicColRef(`${accKey}_officials`))
                     ]);
 
                     const accPlayers = playersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1904,20 +2014,6 @@
                             adminTeamsCache.push(entry);
                             rows.push(entry);
                         });
-                    } else {
-                        const legacySnap = await getDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'team_info', `${accKey}_profile`));
-                        if (legacySnap.exists() && legacySnap.data().name && legacySnap.data().name !== 'Nama Tim Belum Diatur') {
-                            const entry = {
-                                cacheId: `${accKey}_legacy`,
-                                accKey,
-                                ownerEmail: accData.email,
-                                team: legacySnap.data(),
-                                players: accPlayers,
-                                officials: accOfficials
-                            };
-                            adminTeamsCache.push(entry);
-                            rows.push(entry);
-                        }
                     }
                 }
 
@@ -1951,9 +2047,20 @@
                             <span class="text-[11px] text-emerald-700 font-semibold block">${verifiedOfficials}/${r.officials.length} Official Sah</span>
                         </td>
                         <td class="py-3.5 px-4 text-right">
-                            <button onclick="viewAdminTeamDetail('${r.cacheId}')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition">
-                                Verifikasi & Detail
-                            </button>
+                            <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                <button onclick="viewAdminTeamDetail('${r.cacheId}')" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition">
+                                    Detail
+                                </button>
+                                <button onclick="adminPrintTeamDoc('${r.cacheId}', 'dsp')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl transition" title="Cetak / Download DSP Tim">
+                                    DSP
+                                </button>
+                                <button onclick="adminPrintTeamDoc('${r.cacheId}', 'idcard')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold rounded-xl transition" title="Cetak / Download ID Card B2">
+                                    ID Card
+                                </button>
+                                <button onclick="adminPrintTeamDoc('${r.cacheId}', 'pengesahan')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl transition" title="Cetak / Download Lembar Pengesahan">
+                                    Pengesahan
+                                </button>
+                            </div>
                         </td>
                     </tr>
                     `;
@@ -1962,6 +2069,323 @@
                 console.error('Error loading admin teams:', err);
                 tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-red-500">Gagal memuat daftar tim.</td></tr>`;
             }
+        };
+
+        // Fungsi Cetak / Download Langsung (DSP, ID Card B2, & Lembar Pengesahan) oleh Admin untuk Setiap Tim
+        window.adminPrintTeamDoc = (cacheId, docType) => {
+            const entry = adminTeamsCache.find(item => item.cacheId === cacheId);
+            if (!entry) {
+                showToast('Data tim tidak ditemukan.', 'error');
+                return;
+            }
+
+            const printArea = document.getElementById('print-area');
+            if (!printArea) return;
+
+            const t = entry.team;
+            const logoUrl = t.logo || `https://placehold.co/80x80/059669/ffffff?text=${encodeURIComponent(t.alias || 'TIM')}`;
+            const sortedPlayers = [...entry.players].sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999));
+            const officials = entry.officials;
+
+            if (docType === 'dsp') {
+                const intiPlayers = sortedPlayers.slice(0, 11);
+                const cadanganPlayers = sortedPlayers.slice(11);
+
+                const renderPlayerRows = (list) => list.length === 0
+                    ? `<tr><td colspan="6" class="border border-slate-500 py-2 text-center text-slate-400">Tidak ada data pemain</td></tr>`
+                    : list.map((p, i) => `
+                        <tr>
+                            <td class="border border-slate-500 py-1 px-2 text-center">${i + 1}</td>
+                            <td class="border border-slate-500 py-1 px-2 text-center font-bold">${p.number || '-'}</td>
+                            <td class="border border-slate-500 py-1 px-2 font-semibold uppercase">${p.name}</td>
+                            <td class="border border-slate-500 py-1 px-2 text-center font-bold">${p.position}</td>
+                            <td class="border border-slate-500 py-1 px-2 text-center">${p.dob || '-'}</td>
+                            <td class="border border-slate-500 py-1 px-2 text-center font-semibold">${p.verified ? 'SAH' : 'BELUM'}</td>
+                        </tr>
+                    `).join('');
+
+                const offRows = officials.length === 0
+                    ? `<tr><td colspan="4" class="border border-slate-500 py-2 text-center text-slate-400">Belum ada data official</td></tr>`
+                    : officials.map((o, i) => `
+                        <tr>
+                            <td class="border border-slate-500 py-1 px-2 text-center">${i + 1}</td>
+                            <td class="border border-slate-500 py-1 px-2 font-semibold uppercase">${o.name}</td>
+                            <td class="border border-slate-500 py-1 px-2">${o.role}</td>
+                            <td class="border border-slate-500 py-1 px-2 text-center font-semibold">${o.verified ? 'SAH' : 'BELUM'}</td>
+                        </tr>
+                    `).join('');
+
+                printArea.innerHTML = `
+                    <div class="bg-white max-w-4xl mx-auto p-8 text-slate-900 text-xs leading-relaxed">
+                        <div class="flex items-center justify-between border-b-4 border-double border-slate-800 pb-3 mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <img src="${logoUrl}" class="w-12 h-12 object-contain">
+                            </div>
+                            <div class="text-center flex-1 px-4">
+                                <p class="text-[10px] font-extrabold tracking-widest text-amber-700 uppercase">FANTASISTA EVENT • CETAK ADMIN</p>
+                                <h2 class="text-base font-extrabold uppercase tracking-wide">DAFTAR SUSUNAN PEMAIN (DSP)</h2>
+                                <h3 class="text-sm font-bold text-emerald-800 uppercase">${t.name}</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="inline-block px-2.5 py-1 border border-slate-800 font-bold text-[10px] uppercase">${t.category || 'UMUM'}</span>
+                            </div>
+                        </div>
+
+                        <table class="w-full mb-4 text-[11px] border border-slate-300">
+                            <tr>
+                                <td class="p-1.5 font-semibold bg-slate-50 border border-slate-300 w-36">Pertandingan</td>
+                                <td class="p-1.5 font-bold border border-slate-300">${t.name} VS ........................</td>
+                                <td class="p-1.5 font-semibold bg-slate-50 border border-slate-300 w-36">Waktu / Kick-Off</td>
+                                <td class="p-1.5 border border-slate-300">........................</td>
+                            </tr>
+                            <tr>
+                                <td class="p-1.5 font-semibold bg-slate-50 border border-slate-300">Kota Asal</td>
+                                <td class="p-1.5 border border-slate-300">${t.city || '-'}</td>
+                                <td class="p-1.5 font-semibold bg-slate-50 border border-slate-300">Manajer Tim</td>
+                                <td class="p-1.5 border border-slate-300">${t.manager || '-'}</td>
+                            </tr>
+                        </table>
+
+                        <h4 class="font-bold uppercase text-[11px] bg-emerald-800 text-white px-2.5 py-1 border border-slate-500 border-b-0">I. Daftar Pemain Utama / Inti</h4>
+                        <table class="w-full border-collapse border border-slate-500 mb-4 text-[11px]">
+                            <thead>
+                                <tr class="bg-slate-100 font-bold text-center">
+                                    <td class="border border-slate-500 py-1 px-2 w-10">No</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-16">No. Pgg</td>
+                                    <td class="border border-slate-500 py-1 px-2">Nama Lengkap Pemain</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-16">Posisi</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-24">Tgl Lahir</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-24">Verifikasi</td>
+                                </tr>
+                            </thead>
+                            <tbody>${renderPlayerRows(intiPlayers)}</tbody>
+                        </table>
+
+                        <h4 class="font-bold uppercase text-[11px] bg-slate-700 text-white px-2.5 py-1 border border-slate-500 border-b-0">II. Daftar Pemain Cadangan</h4>
+                        <table class="w-full border-collapse border border-slate-500 mb-4 text-[11px]">
+                            <thead>
+                                <tr class="bg-slate-100 font-bold text-center">
+                                    <td class="border border-slate-500 py-1 px-2 w-10">No</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-16">No. Pgg</td>
+                                    <td class="border border-slate-500 py-1 px-2">Nama Lengkap Pemain</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-16">Posisi</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-24">Tgl Lahir</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-24">Verifikasi</td>
+                                </tr>
+                            </thead>
+                            <tbody>${renderPlayerRows(cadanganPlayers)}</tbody>
+                        </table>
+
+                        <h4 class="font-bold uppercase text-[11px] bg-slate-200 text-slate-900 px-2.5 py-1 border border-slate-500 border-b-0">III. Official Tim di Bench</h4>
+                        <table class="w-full border-collapse border border-slate-500 mb-6 text-[11px]">
+                            <thead>
+                                <tr class="bg-slate-50 font-bold text-center">
+                                    <td class="border border-slate-500 py-1 px-2 w-10">No</td>
+                                    <td class="border border-slate-500 py-1 px-2">Nama Official</td>
+                                    <td class="border border-slate-500 py-1 px-2">Jabatan</td>
+                                    <td class="border border-slate-500 py-1 px-2 w-28">Verifikasi</td>
+                                </tr>
+                            </thead>
+                            <tbody>${offRows}</tbody>
+                        </table>
+
+                        <div class="grid grid-cols-3 gap-6 text-center pt-2 text-[11px]">
+                            <div>
+                                <p class="mb-12">Pelatih Kepala / Manajer Tim</p>
+                                <p class="font-bold underline">${t.manager ? `( ${t.manager} )` : '( ........................... )'}</p>
+                            </div>
+                            <div>
+                                <p class="mb-12">Pengawas Pertandingan (Match Comm)</p>
+                                <p class="font-bold underline">( ........................... )</p>
+                            </div>
+                            <div>
+                                <p class="mb-12">Wasit Pertandingan</p>
+                                <p class="font-bold underline">( ........................... )</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (docType === 'idcard') {
+                const cards = [];
+                sortedPlayers.forEach(p => {
+                    const numText = p.number ? `No. #${p.number} • ` : '';
+                    cards.push({
+                        type: 'PEMAIN',
+                        badgeColor: 'bg-emerald-600',
+                        verified: !!p.verified,
+                        name: p.name,
+                        sub: `${numText}Posisi ${p.position}`,
+                        idNum: p.nik || '-',
+                        dob: p.dob || '-',
+                        photo: p.photo || `https://placehold.co/150x180/e2e8f0/475569?text=${encodeURIComponent(p.name.charAt(0))}`
+                    });
+                });
+                officials.forEach(o => {
+                    cards.push({
+                        type: 'OFFICIAL',
+                        badgeColor: 'bg-amber-600',
+                        verified: !!o.verified,
+                        name: o.name,
+                        sub: o.role,
+                        idNum: o.license || '-',
+                        dob: o.phone || '-',
+                        photo: o.photo || `https://placehold.co/150x180/fef3c7/92400e?text=${encodeURIComponent(o.name.charAt(0))}`
+                    });
+                });
+
+                if (cards.length === 0) {
+                    showToast('Tim ini belum memiliki data pemain maupun official.', 'warning');
+                    return;
+                }
+
+                printArea.innerHTML = `
+                    <div class="flex flex-wrap gap-4 justify-start p-2">
+                        ${cards.map(c => `
+                            <div style="width: 85mm; height: 124mm;" class="bg-white rounded-2xl border-2 border-slate-300 overflow-hidden flex flex-col justify-between break-inside-avoid shrink-0">
+                                <div class="bg-slate-900 text-white px-3.5 py-3 flex items-center gap-2.5 border-b-2 border-amber-500">
+                                    <img src="${logoUrl}" class="w-10 h-10 rounded-lg object-cover bg-white p-0.5 shrink-0">
+                                    <div class="overflow-hidden flex-1">
+                                        <p class="text-[9px] text-amber-400 font-extrabold tracking-widest uppercase">FANTASISTA EVENT</p>
+                                        <p class="text-xs font-extrabold uppercase truncate leading-tight">${t.name}</p>
+                                        <p class="text-[10px] text-emerald-400 font-semibold">${t.category || 'Umum'}</p>
+                                    </div>
+                                </div>
+                                <div class="px-4 py-3 text-center flex-1 flex flex-col items-center justify-center">
+                                    <div class="flex items-center gap-1.5 mb-2.5">
+                                        <span class="px-3 py-0.5 ${c.badgeColor} text-white text-[10px] font-bold tracking-wider rounded-full uppercase">${c.type}</span>
+                                        ${c.verified ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-extrabold rounded-full uppercase">✓ SAH</span>` : ''}
+                                    </div>
+                                    <img src="${c.photo}" class="w-28 h-36 object-cover rounded-xl border-2 border-slate-300 mb-2.5">
+                                    <h4 class="font-extrabold text-slate-900 text-sm uppercase leading-tight">${c.name}</h4>
+                                    <p class="text-xs font-bold text-emerald-700 mt-1">${c.sub}</p>
+                                    <div class="w-full mt-2.5 pt-2 border-t border-slate-200 text-[10px] text-slate-600 space-y-0.5">
+                                        <p>ID / NIK: <span class="font-mono font-bold text-slate-800">${c.idNum}</span></p>
+                                        <p>Tgl Lahir / HP: <span class="font-semibold text-slate-800">${c.dob}</span></p>
+                                    </div>
+                                </div>
+                                <div class="bg-slate-900 px-3 py-2 text-center flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    <p class="text-[9px] font-extrabold text-amber-400 tracking-widest uppercase">KARTU PESERTA RESMI • B2</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (docType === 'pengesahan') {
+                const headCoach = officials.find(o => o.role === 'Pelatih Kepala');
+                const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                const offRows = officials.length === 0
+                    ? `<tr><td colspan="5" class="border border-slate-400 py-2 text-center text-slate-400">Belum ada data official</td></tr>`
+                    : officials.map((o, idx) => `
+                        <tr>
+                            <td class="border border-slate-400 py-1 px-2 text-center">${idx + 1}</td>
+                            <td class="border border-slate-400 py-1 px-2 font-semibold">${o.name}</td>
+                            <td class="border border-slate-400 py-1 px-2">${o.role}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center">${o.license || '-'}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center">${o.phone || '-'}</td>
+                        </tr>
+                    `).join('');
+
+                const playerRows = sortedPlayers.length === 0
+                    ? `<tr><td colspan="6" class="border border-slate-400 py-2 text-center text-slate-400">Belum ada data pemain</td></tr>`
+                    : sortedPlayers.map((p, idx) => `
+                        <tr>
+                            <td class="border border-slate-400 py-1 px-2 text-center">${idx + 1}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center font-bold">${p.number || '-'}</td>
+                            <td class="border border-slate-400 py-1 px-2 font-semibold uppercase">${p.name}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center font-bold">${p.position}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center">${p.dob}</td>
+                            <td class="border border-slate-400 py-1 px-2 text-center font-mono">${p.nik}</td>
+                        </tr>
+                    `).join('');
+
+                printArea.innerHTML = `
+                    <div class="bg-white max-w-4xl mx-auto p-8 text-slate-900 text-xs leading-relaxed">
+                        <div class="flex items-center justify-between border-b-4 border-double border-slate-800 pb-4 mb-6">
+                            <img src="${logoUrl}" class="w-14 h-14 object-contain">
+                            <div class="text-center flex-1 px-4">
+                                <p class="text-[10px] font-extrabold tracking-widest text-amber-700 uppercase">FANTASISTA EVENT</p>
+                                <h2 class="text-lg font-extrabold uppercase tracking-wide">FORMULIR PENDAFTARAN & PENGESAHAN TIM</h2>
+                                <h3 class="text-base font-bold text-emerald-800 uppercase mt-0.5">${t.name}</h3>
+                                <p class="text-[11px] text-slate-600 mt-0.5">${t.address || t.city || '-'}</p>
+                            </div>
+                            <div class="w-20 text-right">
+                                <span class="inline-block px-2 py-1 border border-slate-800 font-bold text-[10px] uppercase">${t.category || 'UMUM'}</span>
+                            </div>
+                        </div>
+
+                        <table class="w-full mb-5 text-xs">
+                            <tr>
+                                <td class="w-40 py-1 font-semibold">Nama Klub / Tim</td>
+                                <td class="w-4 py-1">:</td>
+                                <td class="py-1 font-bold uppercase">${t.name || '-'}</td>
+                                <td class="w-36 py-1 font-semibold">Kota / Kabupaten</td>
+                                <td class="w-4 py-1">:</td>
+                                <td class="py-1">${t.city || '-'}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-semibold">Manajer Tim</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${t.manager || '-'}</td>
+                                <td class="py-1 font-semibold">Kategori Usia</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${t.category || '-'}</td>
+                            </tr>
+                        </table>
+
+                        <h4 class="font-bold uppercase text-xs bg-slate-100 px-2.5 py-1.5 border border-slate-400 border-b-0">A. Daftar Pelatih & Official</h4>
+                        <table class="w-full border-collapse border border-slate-400 mb-6 text-[11px]">
+                            <thead>
+                                <tr class="bg-slate-50 font-bold text-center">
+                                    <td class="border border-slate-400 py-1.5 px-2 w-10">No</td>
+                                    <td class="border border-slate-400 py-1.5 px-2">Nama Lengkap</td>
+                                    <td class="border border-slate-400 py-1.5 px-2">Jabatan</td>
+                                    <td class="border border-slate-400 py-1.5 px-2">Lisensi / NIK</td>
+                                    <td class="border border-slate-400 py-1.5 px-2">No. Telepon</td>
+                                </tr>
+                            </thead>
+                            <tbody>${offRows}</tbody>
+                        </table>
+
+                        <h4 class="font-bold uppercase text-xs bg-slate-100 px-2.5 py-1.5 border border-slate-400 border-b-0">B. Daftar Pemain Terdaftar</h4>
+                        <table class="w-full border-collapse border border-slate-400 mb-8 text-[11px]">
+                            <thead>
+                                <tr class="bg-slate-50 font-bold text-center">
+                                    <td class="border border-slate-400 py-1.5 px-2 w-10">No</td>
+                                    <td class="border border-slate-400 py-1.5 px-2 w-14">No. Pgg</td>
+                                    <td class="border border-slate-400 py-1.5 px-2">Nama Lengkap Pemain</td>
+                                    <td class="border border-slate-400 py-1.5 px-2 w-16">Posisi</td>
+                                    <td class="border border-slate-400 py-1.5 px-2 w-28">Tanggal Lahir</td>
+                                    <td class="border border-slate-400 py-1.5 px-2 w-36">NIK / NISN</td>
+                                </tr>
+                            </thead>
+                            <tbody>${playerRows}</tbody>
+                        </table>
+
+                        <div class="grid grid-cols-3 gap-6 text-center pt-4">
+                            <div>
+                                <p class="mb-16">Mengetahui,<br><strong>Pelatih Kepala</strong></p>
+                                <p class="font-bold underline">${headCoach ? `( ${headCoach.name} )` : '( ........................... )'}</p>
+                            </div>
+                            <div>
+                                <p class="mb-16">Disahkan Oleh,<br><strong>Panitia / Asosiasi</strong></p>
+                                <p class="font-bold underline">( ........................... )</p>
+                            </div>
+                            <div>
+                                <p class="mb-16">${t.city || 'Kota'}, ${today}<br><strong>Manajer Tim</strong></p>
+                                <p class="font-bold underline">${t.manager ? `( ${t.manager} )` : '( ........................... )'}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            printArea.classList.remove('hidden');
+            setTimeout(() => {
+                window.print();
+                printArea.classList.add('hidden');
+                printArea.innerHTML = '';
+            }, 250);
         };
 
         window.viewAdminTeamDetail = (cacheId) => {
@@ -2029,7 +2453,7 @@
         window.toggleVerifyMember = async (accKey, memberType, docId, status) => {
             if (!currentUser) return;
             try {
-                await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_${memberType}`, docId), {
+                await updateDoc(getPublicDocRef(`${accKey}_${memberType}`, docId), {
                     verified: status,
                     verifiedAt: status ? new Date().toISOString() : null
                 });
@@ -2051,7 +2475,7 @@
 
             try {
                 await Promise.all(list.map(item =>
-                    updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, `${entry.accKey}_${memberType}`, item.id), {
+                    updateDoc(getPublicDocRef(`${entry.accKey}_${memberType}`, item.id), {
                         verified: true,
                         verifiedAt: new Date().toISOString()
                     })
@@ -2072,7 +2496,8 @@
         // ==========================================
         // TEAM DATA SUBSCRIPTIONS & MULTI-TEAM CRUD
         // ==========================================
-        function subscribeTeamData(userId, email) {
+        function subscribeTeamData(email) {
+            if (!currentUser) return;
             if (unsubTeam) unsubTeam();
             if (unsubTeamsCol) unsubTeamsCol();
             if (unsubPlayers) unsubPlayers();
@@ -2081,30 +2506,22 @@
             const accKey = generateAccountKey(email);
 
             // Subscribe to Multi-Teams Collection
-            const teamsColRef = collection(db, 'artifacts', appId, 'users', userId, `${accKey}_teams`);
-            unsubTeamsCol = onSnapshot(teamsColRef, async (snapshot) => {
+            const teamsColRef = getPublicColRef(`${accKey}_teams`);
+            unsubTeamsCol = onSnapshot(teamsColRef, (snapshot) => {
                 userTeamsList = [];
                 snapshot.forEach(d => userTeamsList.push({ id: d.id, ...d.data() }));
 
-                // Migrate legacy single profile if multi-team is empty
                 if (userTeamsList.length === 0) {
-                    const legacyRef = doc(db, 'artifacts', appId, 'users', userId, 'team_info', `${accKey}_profile`);
-                    const legacySnap = await getDoc(legacyRef);
-                    if (legacySnap.exists() && legacySnap.data().name && legacySnap.data().name !== 'Nama Tim Belum Diatur') {
-                        const newDoc = await addDoc(teamsColRef, legacySnap.data());
-                        teamProfile = { id: newDoc.id, ...legacySnap.data() };
-                    } else {
-                        teamProfile = {
-                            id: '',
-                            name: 'Nama Tim Belum Diatur',
-                            alias: 'TIM',
-                            city: 'Kota Asal',
-                            category: 'U-10',
-                            manager: '',
-                            logo: '',
-                            address: ''
-                        };
-                    }
+                    teamProfile = {
+                        id: '',
+                        name: 'Nama Tim Belum Diatur',
+                        alias: 'TIM',
+                        city: 'Kota Asal',
+                        category: 'U-10',
+                        manager: '',
+                        logo: '',
+                        address: ''
+                    };
                 } else {
                     const existingActive = userTeamsList.find(t => t.id === teamProfile.id);
                     teamProfile = existingActive || userTeamsList[0];
@@ -2116,9 +2533,9 @@
                 renderPlayers();
                 renderIdCards();
                 renderPengesahan();
-            });
+            }, (err) => console.error('Error teams snapshot:', err));
 
-            const playersColRef = collection(db, 'artifacts', appId, 'users', userId, `${accKey}_players`);
+            const playersColRef = getPublicColRef(`${accKey}_players`);
             unsubPlayers = onSnapshot(playersColRef, (snapshot) => {
                 playersList = [];
                 snapshot.forEach(d => playersList.push({ id: d.id, ...d.data() }));
@@ -2129,9 +2546,9 @@
                 renderDspDocument();
                 renderIdCards();
                 renderPengesahan();
-            });
+            }, (err) => console.error('Error players snapshot:', err));
 
-            const officialsColRef = collection(db, 'artifacts', appId, 'users', userId, `${accKey}_officials`);
+            const officialsColRef = getPublicColRef(`${accKey}_officials`);
             unsubOfficials = onSnapshot(officialsColRef, (snapshot) => {
                 officialsList = [];
                 snapshot.forEach(d => officialsList.push({ id: d.id, ...d.data() }));
@@ -2141,7 +2558,7 @@
                 renderDspDocument();
                 renderIdCards();
                 renderPengesahan();
-            });
+            }, (err) => console.error('Error officials snapshot:', err));
         }
 
         function renderUserTeamsUI() {
@@ -2181,7 +2598,6 @@
         }
 
         function syncTeamSelectors() {
-            // 1. Player modal dropdown
             const playerTeamSel = document.getElementById('player-team-id');
             if (playerTeamSel) {
                 const prev = playerTeamSel.value;
@@ -2191,7 +2607,6 @@
                 if (prev && userTeamsList.some(t => t.id === prev)) playerTeamSel.value = prev;
             }
 
-            // 2. Player filter dropdown
             const filterTeamSel = document.getElementById('filter-player-team');
             if (filterTeamSel) {
                 const prev = filterTeamSel.value || 'ALL';
@@ -2200,7 +2615,6 @@
                 filterTeamSel.value = prev;
             }
 
-            // 3. ID Card team selector
             const idCardTeamSel = document.getElementById('idcard-team-select');
             if (idCardTeamSel) {
                 const prev = idCardTeamSel.value || 'ALL';
@@ -2209,7 +2623,6 @@
                 idCardTeamSel.value = prev;
             }
 
-            // 4. Lembar Pengesahan team selector
             const pengesahanTeamSel = document.getElementById('pengesahan-team-select');
             if (pengesahanTeamSel) {
                 const prev = pengesahanTeamSel.value;
@@ -2221,7 +2634,6 @@
                 }
             }
 
-            // 5. DSP team selector
             const dspTeamSel = document.getElementById('dsp-team-select');
             if (dspTeamSel) {
                 const prev = dspTeamSel.value;
@@ -2260,7 +2672,7 @@
             if (!ok) return;
             const accKey = generateAccountKey(activeAccountEmail);
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_teams`, teamId));
+                await deleteDoc(getPublicDocRef(`${accKey}_teams`, teamId));
                 if (teamProfile.id === teamId) {
                     prepareNewTeamForm();
                 }
@@ -2314,7 +2726,7 @@
                 address: document.getElementById('team-address').value.trim()
             };
             try {
-                const teamsColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_teams`);
+                const teamsColRef = getPublicColRef(`${accKey}_teams`);
                 if (editId) {
                     await updateDoc(doc(teamsColRef, editId), data);
                     teamProfile = { id: editId, ...data };
@@ -2441,7 +2853,7 @@
                 photo: document.getElementById('official-photo').value.trim()
             };
             try {
-                const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_officials`);
+                const colRef = getPublicColRef(`${accKey}_officials`);
                 if (id) {
                     await updateDoc(doc(colRef, id), data);
                     showToast('Data official diperbarui.');
@@ -2462,7 +2874,7 @@
             if (!ok) return;
             const accKey = generateAccountKey(activeAccountEmail);
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_officials`, id));
+                await deleteDoc(getPublicDocRef(`${accKey}_officials`, id));
                 showToast('Data official dihapus.');
             } catch (err) {
                 console.error(err);
@@ -2599,7 +3011,7 @@
                 photo: document.getElementById('player-photo').value.trim()
             };
             try {
-                const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_players`);
+                const colRef = getPublicColRef(`${accKey}_players`);
                 if (id) {
                     await updateDoc(doc(colRef, id), data);
                     showToast('Data pemain diperbarui.');
@@ -2620,7 +3032,7 @@
             if (!ok) return;
             const accKey = generateAccountKey(activeAccountEmail);
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, `${accKey}_players`, id));
+                await deleteDoc(getPublicDocRef(`${accKey}_players`, id));
                 showToast('Data pemain dihapus.');
             } catch (err) {
                 console.error(err);
@@ -2858,7 +3270,7 @@
                 return;
             }
 
-            // Ukuran ID Card Standar B2: 85mm x 124mm (321px x 468px)
+            // Ukuran ID Card Standar B2: 85mm x 124mm
             container.innerHTML = cards.map(c => `
                 <div style="width: 85mm; height: 124mm;" class="bg-white rounded-2xl border-2 border-slate-300 shadow-md overflow-hidden flex flex-col justify-between break-inside-avoid shrink-0">
                     <!-- Header Klub & Event -->
@@ -3032,14 +3444,14 @@
         onAuthStateChanged(auth, async (fbUser) => {
             if (fbUser) {
                 currentUser = fbUser;
-                const savedEmail = localStorage.getItem('sipbola_active_email');
+                const savedEmail = sessionStorage.getItem('sipbola_active_email');
                 if (savedEmail) {
                     if (savedEmail === ADMIN_EMAIL) {
                         activeAccountEmail = savedEmail;
                         enterApplication(fbUser.uid, savedEmail, 'admin');
                     } else {
                         const accKey = generateAccountKey(savedEmail);
-                        const accSnap = await getDoc(doc(db, 'artifacts', appId, 'users', fbUser.uid, 'accounts', accKey));
+                        const accSnap = await getDoc(getPublicDocRef('accounts', accKey));
                         if (accSnap.exists() && accSnap.data().approved) {
                             activeAccountEmail = savedEmail;
                             enterApplication(fbUser.uid, savedEmail, accSnap.data().role || 'user');
