@@ -226,7 +226,7 @@
                     <button onclick="navigate('admin')" id="nav-admin" class="nav-item hidden w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-amber-100/70 transition border border-amber-200 bg-amber-50 text-amber-800 mt-4">
                         <span class="flex items-center gap-3">
                             <i data-lucide="shield-check" class="w-5 h-5 text-amber-600"></i>
-                            <span>Panel Admin & Tim</span>
+                            <span>Panel Admin & Semua Tim</span>
                         </span>
                         <span id="pending-badge" class="hidden px-2 py-0.5 text-[10px] font-bold bg-red-500 text-white rounded-full">0</span>
                     </button>
@@ -966,14 +966,20 @@
                         <div>
                             <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
                                 <i data-lucide="flag" class="w-4 h-4 text-emerald-600"></i>
-                                Daftar Tim Terdaftar & Database Lengkap
+                                Daftar Seluruh Tim Terdaftar & Database Firebase
                             </h2>
-                            <p class="text-xs text-slate-400">Klik "Verifikasi & Detail" untuk memeriksa profil, jajaran official, dan daftar pemain tiap tim</p>
+                            <p class="text-xs text-slate-400">Menampilkan semua tim yang tersimpan di Firebase (otomatis mendeteksi data lama & baru)</p>
                         </div>
-                        <button onclick="refreshAdminTeamsOverview()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 self-start sm:self-auto">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                            Muat Ulang Data Tim
-                        </button>
+                        <div class="flex items-center gap-2 self-start sm:self-auto">
+                            <button onclick="syncAllLegacyFirebaseData()" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+                                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                                Sinkronkan Data Lama
+                            </button>
+                            <button onclick="refreshAdminTeamsOverview()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                Muat Ulang Data
+                            </button>
+                        </div>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
@@ -1359,6 +1365,7 @@
         const db = getFirestore(app);
 
         let currentUser = null;
+        const ADMIN_EMAILS = ['admin@gmail.com', 'admin@fantasista.id'];
         const ADMIN_EMAIL = 'admin@gmail.com';
         const ADMIN_PASS = 'admin123';
         let activeAccountEmail = null;
@@ -1393,6 +1400,10 @@
         let unsubOfficials = null;
         let unsubAccounts = null;
         let unsubCompetitions = null;
+
+        function isAdminEmail(email) {
+            return ADMIN_EMAILS.includes((email || '').toLowerCase().trim());
+        }
 
         // ==========================================
         // IMAGE GALLERY UPLOAD & COMPRESSION HELPER
@@ -1510,7 +1521,7 @@
         // ==========================================
         async function migrateLegacyAccountData(fbUserId, accKey) {
             try {
-                // 1. Migrasi profil tim tunggal lama (team_info/{accKey}_profile) jika belum ada tim di path baru
+                // 1. Migrasi profil tim tunggal lama (team_info/{accKey}_profile) atau koleksi {accKey}_teams dari path user lama
                 const newTeamsSnap = await getDocs(getPublicColRef(`${accKey}_teams`));
                 if (newTeamsSnap.empty) {
                     const oldTeamsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, `${accKey}_teams`));
@@ -1572,7 +1583,13 @@
                     await migrateLegacyAccountData(fbUserId, accKey);
                 }
 
-                // 2. Migrasi kompetisi lama (users/{fbUserId}/competitions)
+                // 2. Cek juga seluruh akun yang sudah ada di public/data/accounts apakah punya data tim di path lama
+                const pubAccSnap = await getDocs(getPublicColRef('accounts'));
+                for (const pAccDoc of pubAccSnap.docs) {
+                    await migrateLegacyAccountData(fbUserId, pAccDoc.id);
+                }
+
+                // 3. Migrasi kompetisi lama (users/{fbUserId}/competitions)
                 const oldCompSnap = await getDocs(collection(db, 'artifacts', appId, 'users', fbUserId, 'competitions'));
                 if (!oldCompSnap.empty) {
                     const newCompSnap = await getDocs(getPublicColRef('competitions'));
@@ -1585,16 +1602,21 @@
                 }
 
                 if (migratedCount > 0) {
-                    showToast(`${migratedCount} akun & data tim lama berhasil dimigrasi otomatis!`);
+                    showToast(`${migratedCount} akun & data tim lama berhasil disinkronkan!`);
                 }
             } catch (err) {
                 console.warn('Info migrasi data global:', err);
             }
         }
 
-        // ==========================================
-        // AUTHENTICATION HANDLERS
-        // ==========================================
+        window.syncAllLegacyFirebaseData = async () => {
+            if (!currentUser) return;
+            showToast('Memindai & menyinkronkan data tim dari Firebase...');
+            await migrateLegacyGlobalData(currentUser.uid);
+            await refreshAdminTeamsOverview();
+            showToast('Sinkronisasi data selesai!');
+        };
+
         window.switchAuthTab = (mode) => {
             authMode = mode;
             const tabLogin = document.getElementById('tab-login');
@@ -1636,7 +1658,7 @@
                 await migrateLegacyGlobalData(fbUser.uid);
 
                 if (authMode === 'register') {
-                    if (email === ADMIN_EMAIL) {
+                    if (isAdminEmail(email)) {
                         showToast('Email admin sudah terdaftar secara bawaan.', 'warning');
                         return;
                     }
@@ -1658,11 +1680,11 @@
                 }
 
                 // Login Flow
-                if (email === ADMIN_EMAIL && password === ADMIN_PASS) {
+                if (isAdminEmail(email) && password === ADMIN_PASS) {
                     const adminSnap = await getDoc(accRef);
                     if (!adminSnap.exists()) {
                         await setDoc(accRef, {
-                            email: ADMIN_EMAIL,
+                            email: email,
                             passwordHash: passHash,
                             role: 'admin',
                             approved: true,
@@ -2003,10 +2025,11 @@
                     const accData = accDoc.data();
                     const accKey = accDoc.id;
 
-                    const [teamsSnap, playersSnap, officialsSnap] = await Promise.all([
+                    const [teamsSnap, playersSnap, officialsSnap, legacyProfileSnap] = await Promise.all([
                         getDocs(getPublicColRef(`${accKey}_teams`)),
                         getDocs(getPublicColRef(`${accKey}_players`)),
-                        getDocs(getPublicColRef(`${accKey}_officials`))
+                        getDocs(getPublicColRef(`${accKey}_officials`)),
+                        getDoc(getPublicDocRef('team_info', `${accKey}_profile`))
                     ]);
 
                     const accPlayers = playersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2027,6 +2050,37 @@
                             adminTeamsCache.push(entry);
                             rows.push(entry);
                         });
+                    } else if (legacyProfileSnap.exists() && legacyProfileSnap.data().name) {
+                        const tData = { id: 'legacy_profile', ...legacyProfileSnap.data() };
+                        const entry = {
+                            cacheId: `${accKey}_legacy_profile`,
+                            accKey,
+                            ownerEmail: accData.email,
+                            team: tData,
+                            players: accPlayers,
+                            officials: accOfficials
+                        };
+                        adminTeamsCache.push(entry);
+                        rows.push(entry);
+                    } else if (accPlayers.length > 0 || accOfficials.length > 0) {
+                        const tData = {
+                            id: 'unconfigured_team',
+                            name: `Tim (${accData.email})`,
+                            alias: 'TIM',
+                            city: '-',
+                            category: 'Umum',
+                            manager: '-'
+                        };
+                        const entry = {
+                            cacheId: `${accKey}_unconfigured_team`,
+                            accKey,
+                            ownerEmail: accData.email,
+                            team: tData,
+                            players: accPlayers,
+                            officials: accOfficials
+                        };
+                        adminTeamsCache.push(entry);
+                        rows.push(entry);
                     }
                 }
 
@@ -3484,7 +3538,7 @@
                 currentUser = fbUser;
                 const savedEmail = sessionStorage.getItem('sipbola_active_email');
                 if (savedEmail) {
-                    if (savedEmail === ADMIN_EMAIL) {
+                    if (isAdminEmail(savedEmail)) {
                         activeAccountEmail = savedEmail;
                         enterApplication(fbUser.uid, savedEmail, 'admin');
                     } else {
